@@ -1,8 +1,15 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'users_list_page.dart'; // 👈 Users list page import
-import 'login_page.dart'; // 👈 Login page import
+import 'users_list_page.dart';
+import 'login_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
+
+
 
 class ShopifySignupPage extends StatefulWidget {
   final String email;
@@ -62,19 +69,81 @@ class _ShopifySignupPageState extends State<ShopifySignupPage> {
     );
   }
 
-  // 👇 Sign Up button function
-  void _onSignUp() {
-    // yahan validation ya API call bhi laga sakti ho
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => UsersListPage(
-          userName: "${firstNameCtrl.text} ${lastNameCtrl.text}",
-          userEmail: emailCtrl.text,
-          userPhoto: _imageFile,
+  Future<void> _onSignUp() async {
+    final auth = FirebaseAuth.instance;
+    final firestore = FirebaseFirestore.instance;
+    final storage = FirebaseStorage.instance;
+
+    final email = emailCtrl.text.trim();
+    final pass = passCtrl.text.trim();
+    final confirmPass = confirmPassCtrl.text.trim();
+    final firstName = firstNameCtrl.text.trim();
+    final lastName = lastNameCtrl.text.trim();
+
+    if (email.isEmpty || pass.isEmpty || confirmPass.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please fill all required fields")),
+      );
+      return;
+    }
+
+    if (pass != confirmPass) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Passwords do not match")),
+      );
+      return;
+    }
+
+    try {
+      // ✅ 1. Create Firebase Auth user
+      UserCredential userCred = await auth.createUserWithEmailAndPassword(
+        email: email,
+        password: pass,
+      );
+
+      String? photoUrl;
+
+      // ✅ 2. Upload photo if selected
+      if (_imageFile != null) {
+        final ref = storage
+            .ref()
+            .child('user_photos')
+            .child('${userCred.user!.uid}.jpg');
+        await ref.putFile(_imageFile!);
+        photoUrl = await ref.getDownloadURL();
+      }
+
+      // ✅ 3. Hash the password before saving
+      final passwordBytes = utf8.encode(pass);
+      final passwordHash = sha256.convert(passwordBytes).toString();
+
+// ✅ 4. Save user details in Firestore
+      await firestore.collection('users').doc(userCred.user!.uid).set({
+        'email': email,
+        'firstName': firstName,
+        'lastName': lastName,
+        'photoUrl': photoUrl ?? '',
+        'passwordHash': passwordHash, // store hashed version
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+
+      // ✅ 4. Navigate after successful signup
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => UsersListPage(
+            userName: "$firstName $lastName",
+            userEmail: email,
+            userPhoto: _imageFile,
+          ),
         ),
-      ),
-    );
+      );
+    } on FirebaseAuthException catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message ?? "Signup failed")),
+      );
+    }
   }
 
   // 👇 Login link function
