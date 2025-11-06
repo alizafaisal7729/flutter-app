@@ -9,6 +9,7 @@ class UsersListPage extends StatefulWidget {
   final String? userName;
   final String? userEmail;
   final dynamic userPhoto;
+
   const UsersListPage({
     super.key,
     this.userName,
@@ -23,10 +24,43 @@ class UsersListPage extends StatefulWidget {
 class _UsersListPageState extends State<UsersListPage> {
   final firestore = FirestoreService();
 
+  // ✅ USER AVATAR BUILDER (Moved outside build for clean structure)
+  Widget _buildUserAvatar(AppUser user) {
+    String firstName = user.firstName ?? '';
+    String lastName = user.lastName ?? '';
+
+    // Make initials from first and last name
+    String initials = (firstName.isNotEmpty || lastName.isNotEmpty)
+        ? (firstName.isNotEmpty ? firstName[0] : '') +
+        (lastName.isNotEmpty ? lastName[0] : '')
+        : 'NN';
+    initials = initials.toUpperCase();
+
+    // ✅ If photo exists, show image
+    if (user.photoUrl != null && user.photoUrl!.isNotEmpty) {
+      return CircleAvatar(
+        backgroundImage: NetworkImage(user.photoUrl!),
+      );
+    }
+
+    // ✅ Otherwise, show initials
+    return CircleAvatar(
+      backgroundColor: const Color(0xFF6A11CB),
+      child: Text(
+        initials,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 18,
+        ),
+      ),
+    );
+  }
+
   // ==================== EDIT USER DIALOG ====================
   Future<void> _showEditDialog(AppUser user) async {
     final emailCtrl = TextEditingController(text: user.email);
-    final passCtrl = TextEditingController(text: user.password);
+    final passCtrl = TextEditingController(text: user.passwordHash);
 
     await showDialog(
       context: context,
@@ -242,8 +276,24 @@ class _UsersListPageState extends State<UsersListPage> {
                 const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 elevation: 2,
                 child: ListTile(
-                  title: Text(u.email),
-                  subtitle: Text("Password Hash: ${u.password}"),
+                  leading: _buildUserAvatar(u),
+                  title: Text(
+                    '${u.firstName ?? ''} ${u.lastName ?? ''}'.trim().isEmpty
+                        ? u.email
+                        : '${u.firstName!} ${u.lastName!}',
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(u.email),
+                      const SizedBox(height: 2),
+                      Text(
+                        "Password Hash: ${u.passwordHash ?? ''}",
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

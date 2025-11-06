@@ -3,20 +3,26 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class AppUser {
   final String id;
   final String email;
-  final String password;
-  final String confirmPassword;
+  final String? passwordHash;
+  final String? firstName;
+  final String? lastName;
+  final String? photoUrl;
 
   const AppUser({
     required this.id,
     required this.email,
-    required this.password,
-    required this.confirmPassword,
+    this.passwordHash,
+    this.firstName,
+    this.lastName,
+    this.photoUrl,
   });
 
   Map<String, dynamic> toMap() => {
     'email': email,
-    'password': password,
-    'confirmPassword': confirmPassword,
+    'passwordHash': passwordHash,
+    'firstName': firstName,
+    'lastName': lastName,
+    'photoUrl': photoUrl,
   };
 
   factory AppUser.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
@@ -24,8 +30,10 @@ class AppUser {
     return AppUser(
       id: doc.id,
       email: data['email'] ?? '',
-      password: data['password'] ?? '',
-      confirmPassword: data['confirmPassword'] ?? '',
+      passwordHash: data['passwordHash'],
+      firstName: data['firstName'],
+      lastName: data['lastName'],
+      photoUrl: data['photoUrl'],
     );
   }
 }
